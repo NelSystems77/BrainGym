@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bloques Numéricos — Aventura Matemática</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --grass:#5B8C3A; --grass-dk:#3E6B27; --grass-lt:#7CB84F;
+  --dirt:#8B5A2B; --dirt-dk:#5C3A1A;
+  --stone:#8A8A8E; --stone-dk:#57575B; --stone-lt:#A9A9AE;
+  --obsidian:#241733; --obsidian-lt:#3E2A5C; --obsidian-ac:#9B5CF0;
+  --sky:#8FD3F4; --sky-dk:#4FA8D8;
+  --gold:#FFD34D; --gold-dk:#C9971F;
+  --diamond:#5FE0E0; --redstone:#E24B3C; --emerald:#4ADE80;
+  --ink:#241733; --paper:#FBF3DE;
+  --radius:10px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;height:100%;}
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  background:linear-gradient(180deg,var(--sky) 0%, var(--sky) 55%, var(--grass) 55%, var(--grass-dk) 100%);
+  background-attachment:fixed;
+  min-height:100vh;
+  color:var(--ink);
+  overscroll-behavior:none;
+}
+.pixel{font-family:'Press Start 2P',monospace; letter-spacing:0.5px;}
+#app{
+  max-width:480px;
+  margin:0 auto;
+  min-height:100vh;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+}
+.screen{display:none; flex-direction:column; flex:1; padding:16px; padding-bottom:32px;}
+.screen.active{display:flex;}
+
+/* ---------- Reusable block button ---------- */
+.block-btn{
+  display:block;
+  width:100%;
+  border:none;
+  cursor:pointer;
+  padding:16px 14px;
+  border-radius:var(--radius);
+  font-family:'Press Start 2P',monospace;
+  font-size:12px;
+  color:#fff;
+  text-align:center;
+  background:var(--grass);
+  box-shadow: inset 0 -6px 0 rgba(0,0,0,0.25), inset 0 4px 0 rgba(255,255,255,0.18);
+  transition:transform .08s ease;
+}
+.block-btn:active{transform:translateY(3px); box-shadow: inset 0 -2px 0 rgba(0,0,0,0.25), inset 0 2px 0 rgba(255,255,255,0.18);}
+.block-btn.dirt{background:var(--dirt);}
+.block-btn.stone{background:var(--stone); color:#1c1c1c;}
+.block-btn.gold{background:var(--gold); color:#4a3400;}
+.block-btn.obsidian{background:var(--obsidian-ac);}
+.block-btn:disabled{opacity:.5; cursor:not-allowed;}
+
+/* ---------- Home screen ---------- */
+#screen-home{align-items:stretch; justify-content:flex-start; padding-top:28px;}
+.title-card{
+  text-align:center;
+  margin-bottom:22px;
+}
+.title-card h1{
+  font-size:20px;
+  line-height:1.7;
+  margin:0 0 6px;
+  color:#fff;
+  text-shadow:3px 3px 0 var(--grass-dk), -1px -1px 0 var(--grass-dk), 1px -1px 0 var(--grass-dk), -1px 1px 0 var(--grass-dk);
+}
+.title-card p{
+  font-family:'Inter',sans-serif;
+  font-weight:600;
+  color:var(--obsidian);
+  background:rgba(255,255,255,.55);
+  display:inline-block;
+  padding:4px 10px;
+  border-radius:6px;
+  font-size:14px;
+  margin:0;
+}
+.block-icon{
+  width:56px;height:56px;
+  margin:0 auto 14px;
+  border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;
+}
+.section-label{
+  font-family:'Press Start 2P',monospace;
+  font-size:11px;
+  color:var(--obsidian);
+  margin:18px 0 10px;
+  text-align:center;
+}
+.choice-grid{display:flex; flex-direction:column; gap:12px;}
+.choice-card{
+  background:var(--paper);
+  border:3px solid var(--dirt-dk);
+  border-radius:var(--radius);
+  padding:14px;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  transition:transform .08s ease, box-shadow .08s ease;
+}
+.choice-card:active{transform:scale(.98);}
+.choice-card.selected{border-color:var(--emerald); box-shadow:0 0 0 3px rgba(74,222,128,.35);}
+.choice-emoji{font-size:26px;}
+.choice-text b{display:block; font-size:14px;}
+.choice-text span{font-size:12px; color:#555;}
+#btn-start-map{margin-top:22px;}
+
+/* ---------- Map screen ---------- */
+#screen-map{padding-top:14px;}
+.map-header{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+.map-header h2{font-family:'Press Start 2P',monospace; font-size:12px; color:#fff; text-shadow:2px 2px 0 var(--grass-dk); margin:0;}
+.icon-btn{
+  background:var(--paper); border:2px solid var(--dirt-dk); border-radius:8px;
+  width:38px;height:38px; font-size:16px; cursor:pointer; display:flex; align-items:center;justify-content:center;
+}
+.world-band{
+  border-radius:14px;
+  padding:14px 12px 18px;
+  margin-bottom:16px;
+  position:relative;
+  overflow:hidden;
+}
+.world-band h3{
+  font-family:'Press Start 2P',monospace;
+  font-size:11px;
+  margin:0 0 12px;
+  text-align:center;
+}
+.world-band.w1{background:linear-gradient(180deg,var(--grass-lt),var(--grass));}
+.world-band.w2{background:linear-gradient(180deg,#2F5C24,#1F3E17);}
+.world-band.w3{background:linear-gradient(180deg,var(--stone-lt),var(--stone-dk));}
+.world-band.w4{background:linear-gradient(180deg,var(--obsidian-lt),var(--obsidian));}
+.world-band.w1 h3,.world-band.w1 .world-sub{color:#1c3a10;}
+.world-band.w2 h3,.world-band.w2 .world-sub{color:#dff5d6;}
+.world-band.w3 h3,.world-band.w3 .world-sub{color:#222;}
+.world-band.w4 h3,.world-band.w4 .world-sub{color:#eadcff;}
+.world-sub{text-align:center; font-size:11px; margin:-8px 0 12px; font-weight:600;}
+.level-grid{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:8px;
+}
+.level-node{
+  aspect-ratio:1/1;
+  border-radius:8px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  font-family:'Press Start 2P',monospace;
+  font-size:13px;
+  cursor:pointer;
+  border:none;
+  position:relative;
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,.25), inset 0 3px 0 rgba(255,255,255,.2);
+}
+.level-node.locked{background:#555 !important; color:#999; cursor:not-allowed; box-shadow:none;}
+.level-node.unlocked{background:var(--gold); color:#4a3400;}
+.level-node.done{background:var(--emerald); color:#123a1f;}
+.level-node .stars{position:absolute; bottom:2px; font-size:7px; letter-spacing:1px;}
+.level-node.locked .lock{font-size:14px;}
+
+/* ---------- Puzzle screen ---------- */
+#screen-puzzle{padding-top:10px;}
+.puzzle-header{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+.puzzle-header .lvl-title{font-family:'Press Start 2P',monospace; font-size:11px; color:#fff; text-shadow:2px 2px 0 var(--grass-dk);}
+.op-legend{
+  display:flex; gap:6px; justify-content:center; margin-bottom:10px; flex-wrap:wrap;
+}
+.op-legend span{
+  background:rgba(255,255,255,.7); border-radius:6px; padding:3px 8px; font-size:11px; font-weight:700;
+}
+.puzzle-board{
+  background:rgba(255,255,255,.85);
+  border:3px solid var(--dirt-dk);
+  border-radius:14px;
+  padding:14px 8px;
+  margin-bottom:14px;
+}
+.grid-wrap{display:grid; justify-content:center; align-items:center; gap:3px;}
+.orb{
+  width:44px;height:44px;
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800; font-size:16px;
+  flex-shrink:0;
+  border:3px solid var(--dirt-dk);
+}
+.orb.given{background:var(--stone-lt); color:#1c1c1c;}
+.orb.blank input{
+  width:100%; height:100%; border:none; border-radius:50%; background:var(--paper);
+  text-align:center; font-weight:800; font-size:16px; font-family:'Inter',sans-serif;
+  padding:0;
+}
+.orb.blank input:focus{outline:3px solid var(--diamond);}
+.orb.result{background:var(--sky-dk); color:#fff;}
+.orb.correct{background:var(--emerald) !important; color:#123a1f;}
+.orb.wrong{background:var(--redstone) !important; color:#fff; animation:shake .25s;}
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+.op-sym{text-align:center; font-family:'Press Start 2P',monospace; font-size:13px; color:var(--obsidian);}
+.eq-sym{text-align:center; font-family:'Press Start 2P',monospace; font-size:13px; color:var(--obsidian);}
+
+.puzzle-actions{display:flex; gap:10px;}
+.puzzle-actions .block-btn{flex:1;}
+#feedback-msg{
+  text-align:center; font-weight:700; margin:8px 0; min-height:20px; font-size:13px;
+}
+#feedback-msg.ok{color:var(--grass-dk);}
+#feedback-msg.bad{color:var(--redstone);}
+
+/* ---------- Win modal ---------- */
+.modal-overlay{
+  position:fixed; inset:0; background:rgba(15,10,25,.72);
+  display:none; align-items:center; justify-content:center; z-index:50; padding:20px;
+}
+.modal-overlay.active{display:flex;}
+.modal-card{
+  background:var(--paper); border:4px solid var(--gold-dk); border-radius:16px;
+  padding:26px 20px; text-align:center; max-width:340px; width:100%;
+}
+.modal-card h2{font-family:'Press Start 2P',monospace; font-size:16px; color:var(--obsidian); margin:0 0 10px;}
+.modal-stars{font-size:34px; margin:10px 0; letter-spacing:6px;}
+.modal-card p{font-size:14px; margin:0 0 18px; color:#444;}
+.modal-actions{display:flex; flex-direction:column; gap:10px;}
+
+footer.credit{
+  text-align:center; font-size:11px; color:rgba(255,255,255,.85); margin-top:auto; padding-top:20px;
+}
+.progress-bar-wrap{background:rgba(0,0,0,.25); border-radius:8px; height:10px; overflow:hidden; margin-bottom:16px;}
+.progress-bar{height:100%; background:var(--gold); width:0%; transition:width .3s;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ HOME ============ -->
+  <section id="screen-home" class="screen active">
+    <div class="title-card">
+      <div class="block-icon" style="background:var(--dirt); box-shadow: inset 0 -6px 0 rgba(0,0,0,.3), inset 0 4px 0 rgba(255,255,255,.2);">⛏️</div>
+      <h1 class="pixel">Bloques<br>Numéricos</h1>
+      <p>Resuelve, mina y desbloquea mundos</p>
+    </div>
+
+    <div class="section-label">¿En qué nivel escolar estás?</div>
+    <div class="choice-grid" id="grade-choices">
+      <div class="choice-card" data-grade="p1">
+        <div class="choice-emoji">🌱</div>
+        <div class="choice-text"><b>Primaria 1° a 3°</b><span>Suma y resta</span></div>
+      </div>
+      <div class="choice-card" data-grade="p2">
+        <div class="choice-emoji">🌳</div>
+        <div class="choice-text"><b>Primaria 4° a 6°</b><span>Suma, resta, multiplicación y división</span></div>
+      </div>
+      <div class="choice-card" data-grade="sec">
+        <div class="choice-emoji">⚙️</div>
+        <div class="choice-text"><b>Secundaria / CTP</b><span>Las 4 operaciones, retos mayores</span></div>
+      </div>
+      <div class="choice-card" data-grade="gen">
+        <div class="choice-emoji">💎</div>
+        <div class="choice-text"><b>Nivel general</b><span>Reto libre para todas las edades</span></div>
+      </div>
+    </div>
+
+    <button class="block-btn gold" id="btn-start-map" disabled>Elige un nivel para continuar</button>
+    <footer class="credit">hecho para practicar matemáticas · GitHub Pages</footer>
+  </section>
+
+  <!-- ============ MAP ============ -->
+  <section id="screen-map" class="screen">
+    <div class="map-header">
+      <button class="icon-btn" id="btn-back-home">◀</button>
+      <h2 class="pixel">Mapa de Mundos</h2>
+      <button class="icon-btn" id="btn-reset-progress" title="Reiniciar progreso">↺</button>
+    </div>
+    <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+    <div id="worlds-container"></div>
+    <footer class="credit">toca un bloque desbloqueado para jugar</footer>
+  </section>
+
+  <!-- ============ PUZZLE ============ -->
+  <section id="screen-puzzle" class="screen">
+    <div class="puzzle-header">
+      <button class="icon-btn" id="btn-back-map">◀</button>
+      <span class="lvl-title pixel" id="lvl-title">Nivel 1</span>
+      <button class="icon-btn" id="btn-hint" title="Pista">💡</button>
+    </div>
+    <div class="op-legend" id="op-legend"></div>
+    <div class="puzzle-board">
+      <div class="grid-wrap" id="grid-wrap"></div>
+    </div>
+    <div id="feedback-msg"></div>
+    <div class="puzzle-actions">
+      <button class="block-btn stone" id="btn-clear">Limpiar</button>
+      <button class="block-btn gold" id="btn-check">Comprobar ✓</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- ============ WIN MODAL ============ -->
+<div class="modal-overlay" id="win-modal">
+  <div class="modal-card">
+    <h2 class="pixel">¡Nivel superado!</h2>
+    <div class="modal-stars" id="modal-stars">⭐⭐⭐</div>
+    <p id="modal-text">Desbloqueaste el siguiente bloque del mapa.</p>
+    <div class="modal-actions">
+      <button class="block-btn gold" id="btn-next-level">Siguiente nivel ▶</button>
+      <button class="block-btn stone" id="btn-to-map">Volver al mapa</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   1. CONFIGURACIÓN DE NIVELES / ESCOLARIDAD
+   ========================================================= */
+const TOTAL_LEVELS = 20;
+const LEVELS_PER_WORLD = 5;
+const WORLD_NAMES = ["Pradera Inicial","Bosque Encantado","Cueva de Piedra","Fortaleza de Obsidiana"];
+const WORLD_SUBS  = ["Primeros bloques","Raíces profundas","Ecos en la roca","El reto final"];
+const WORLD_CLASS = ["w1","w2","w3","w4"];
+
+// Perfil de cada escolaridad: cómo evolucionan operaciones, tamaño de cuadrícula y rangos numéricos
+function getLevelConfig(grade, level){
+  // level: 1..20
+  let ops, n, numMin, numMax, blanks;
+
+  if(grade === 'p1'){ // Primaria 1-3: solo suma y resta
+    ops = ['+','-'];
+    n = level <= 10 ? 2 : 3;
+    numMax = 8 + Math.floor(level*2.2);      // crece de ~10 a ~52
+    numMin = 1;
+    blanks = level <= 4 ? 1 : (level <= 10 ? 2 : (level <= 16 ? 3 : 4));
+  } else if(grade === 'p2'){ // Primaria 4-6
+    ops = ['+','-'];
+    if(level >= 5) ops.push('×');
+    if(level >= 11) ops.push('÷');
+    n = level <= 6 ? 2 : 3;
+    numMax = 10 + Math.floor(level*4.5);
+    numMin = 1;
+    blanks = level <= 4 ? 1 : (level <= 9 ? 2 : (level <= 14 ? 3 : (level<=18?4:5)));
+  } else if(grade === 'sec'){ // Secundaria/CTP
+    ops = ['+','-','×','÷'];
+    n = level <= 3 ? 2 : 3;
+    numMax = 12 + Math.floor(level*8);
+    numMin = 2;
+    blanks = level <= 3 ? 2 : (level <= 8 ? 3 : (level <= 14 ? 4 : 5));
+  } else { // general
+    ops = level <= 2 ? ['+','-'] : ['+','-','×','÷'];
+    n = level <= 4 ? 2 : 3;
+    numMax = 10 + Math.floor(level*6);
+    numMin = 1;
+    blanks = level <= 4 ? 2 : (level <= 10 ? 3 : (level <= 16 ? 4 : 5));
+  }
+  // límite de seguridad para que siga siendo resoluble por propagación
+  const maxBlanksForN = n === 2 ? 3 : 5;
+  blanks = Math.min(blanks, maxBlanksForN);
+  return {ops, n, numMin, numMax, blanks};
+}
+
+const OP_LABEL = {'+':'Suma','-':'Resta','×':'Multiplicación','÷':'División'};
+const OP_SYMBOL_DISPLAY = {'+':'+','-':'−','×':'×','÷':'÷'};
+
+/* =========================================================
+   2. MOTOR DE GENERACIÓN DE ACERTIJOS
+   ========================================================= */
+function applyOp(op, a, b){
+  switch(op){
+    case '+': return a + b;
+    case '-': return a - b;
+    case '×': return a * b;
+    case '÷': return b !== 0 ? a / b : NaN;
+  }
+}
+function chain(values, ops){
+  let m = values[0];
+  for(let i=0;i<ops.length;i++){ m = applyOp(ops[i], m, values[i+1]); }
+  return m;
+}
+function isValidChainResult(values, ops, maxResult){
+  let m = values[0];
+  if(m < 0) return false;
+  for(let i=0;i<ops.length;i++){
+    const b = values[i+1];
+    if(ops[i] === '÷'){
+      if(b === 0 || m % b !== 0) return false;
+      m = m / b;
+    } else if(ops[i] === '-'){
+      m = m - b;
+      if(m < 0) return false;
+    } else if(ops[i] === '×'){
+      m = m * b;
+    } else {
+      m = m + b;
+    }
+    if(!Number.isInteger(m) || m > maxResult || m < 0) return false;
+  }
+  return true;
+}
+function solveLeftUnknown(op, rightVal, result){ // x op rightVal = result
+  switch(op){
+    case '+': return result - rightVal;
+    case '-': return result + rightVal;
+    case '×': return rightVal !== 0 ? result / rightVal : NaN;
+    case '÷': return result * rightVal;
+  }
+}
+function solveRightUnknown(op, leftVal, result){ // leftVal op x = result
+  switch(op){
+    case '+': return result - leftVal;
+    case '-': return leftVal - result;
+    case '×': return leftVal !== 0 ? result / leftVal : NaN;
+    case '÷': return result !== 0 ? leftVal / result : NaN;
+  }
+}
+function solveChainUnknown(values, ops, result, unknownIdx){
+  const n = values.length;
+  if(n === 2){
+    if(unknownIdx === 0) return solveLeftUnknown(ops[0], values[1], result);
+    return solveRightUnknown(ops[0], values[0], result);
+  }
+  // n === 3
+  if(unknownIdx === 2){
+    const m = applyOp(ops[0], values[0], values[1]);
+    return solveRightUnknown(ops[1], m, result);
+  }
+  if(unknownIdx === 1){
+    const m = solveLeftUnknown(ops[1], values[2], result);
+    return solveRightUnknown(ops[0], values[0], m);
+  }
+  // unknownIdx === 0
+  const m = solveLeftUnknown(ops[1], values[2], result);
+  return solveLeftUnknown(ops[0], values[1], m);
+}
+
+function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+function pick(arr){ return arr[randInt(0,arr.length-1)]; }
+
+// Genera una cuadrícula n x n con operadores de fila/columna válidos, y elige celdas ocultas resolubles por propagación.
+function generatePuzzle(cfg){
+  const {ops, n, numMin, numMax, blanks} = cfg;
+  const maxResult = numMax * n * (ops.includes('×') ? n : 1) + 20;
+  let attempts = 0;
+
+  while(attempts < 400){
+    attempts++;
+    // 1. valores base
+    const grid = [];
+    for(let r=0;r<n;r++){
+      const row = [];
+      for(let c=0;c<n;c++) row.push(randInt(numMin, numMax));
+      grid.push(row);
+    }
+    // 2. operadores de fila
+    const rowOps = [];
+    let ok = true;
+    for(let r=0;r<n && ok;r++){
+      const rOps = [];
+      for(let k=0;k<n-1;k++) rOps.push(pick(ops));
+      if(!isValidChainResult(grid[r], rOps, maxResult)){ ok=false; break; }
+      rowOps.push(rOps);
+    }
+    if(!ok) continue;
+    // 3. operadores de columna
+    const colOps = [];
+    for(let c=0;c<n && ok;c++){
+      const colVals = [];
+      for(let r=0;r<n;r++) colVals.push(grid[r][c]);
+      const cOps = [];
+      for(let k=0;k<n-1;k++) cOps.push(pick(ops));
+      if(!isValidChainResult(colVals, cOps, maxResult)){ ok=false; break; }
+      colOps.push(cOps);
+    }
+    if(!ok) continue;
+
+    const rowResults = rowOps.map((rOps,r)=> chain(grid[r], rOps));
+    const colResults = colOps.map((cOps,c)=> chain(grid.map(row=>row[c]), cOps));
+
+    // 4. elegir celdas ocultas (intentar varias combinaciones)
+    const allCells = [];
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++) allCells.push([r,c]);
+
+    for(let tryHide=0; tryHide<30; tryHide++){
+      const shuffled = allCells.slice().sort(()=>Math.random()-0.5);
+      const hidden = shuffled.slice(0, Math.min(blanks, allCells.length-1));
+      if(canSolveByPropagation(grid, rowOps, colOps, rowResults, colResults, hidden)){
+        return {n, grid, rowOps, colOps, rowResults, colResults, hidden};
+      }
+    }
+  }
+  // Respaldo: si todo falla, generar una cuadrícula trivial 2x2 con solo suma y 1 blanco (siempre resoluble)
+  const g = [[randInt(1,9), randInt(1,9)],[randInt(1,9), randInt(1,9)]];
+  const rOps=[['+'],['+']], cOps=[['+'],['+']];
+  const rRes = rOps.map((o,r)=>chain(g[r],o));
+  const cRes = cOps.map((o,c)=>chain(g.map(row=>row[c]),o));
+  return {n:2, grid:g, rowOps:rOps, colOps:cOps, rowResults:rRes, colResults:cRes, hidden:[[0,0]]};
+}
+
+function canSolveByPropagation(grid, rowOps, colOps, rowResults, colResults, hidden){
+  const n = grid.length;
+  const known = [];
+  for(let r=0;r<n;r++){ known.push(grid[r].slice()); }
+  const isHidden = (r,c)=> hidden.some(h=>h[0]===r && h[1]===c);
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(isHidden(r,c)) known[r][c] = null;
+
+  let changed = true;
+  while(changed){
+    changed = false;
+    // filas
+    for(let r=0;r<n;r++){
+      const rowVals = known[r];
+      const unknownIdx = [];
+      for(let c=0;c<n;c++) if(rowVals[c]===null) unknownIdx.push(c);
+      if(unknownIdx.length === 1){
+        const idx = unknownIdx[0];
+        const tempVals = rowVals.map(v=> v===null?0:v);
+        const solved = solveChainUnknown(tempVals, rowOps[r], rowResults[r], idx);
+        if(Number.isInteger(solved) && solved >= 0){
+          known[r][idx] = solved; changed = true;
+        } else { return false; }
+      }
+    }
+    // columnas
+    for(let c=0;c<n;c++){
+      const colVals = [];
+      for(let r=0;r<n;r++) colVals.push(known[r][c]);
+      const unknownIdx = [];
+      for(let r=0;r<n;r++) if(colVals[r]===null) unknownIdx.push(r);
+      if(unknownIdx.length === 1){
+        const idx = unknownIdx[0];
+        const tempVals = colVals.map(v=> v===null?0:v);
+        const solved = solveChainUnknown(tempVals, colOps[c], colResults[c], idx);
+        if(Number.isInteger(solved) && solved >= 0){
+          known[idx][c] = solved; changed = true;
+        } else { return false; }
+      }
+    }
+  }
+  // verificar que todas las celdas ocultas quedaron resueltas y coinciden con el valor real
+  for(const [r,c] of hidden){
+    if(known[r][c] === null || known[r][c] !== grid[r][c]) return false;
+  }
+  return true;
+}
+
+/* =========================================================
+   3. ESTADO Y PERSISTENCIA
+   ========================================================= */
+const STORAGE_KEY = 'bloques_numericos_progreso_v1';
+function loadProgress(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  }catch(e){ return {}; }
+}
+function saveProgress(data){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){}
+}
+let progress = loadProgress();
+
+const state = {
+  grade: null,
+  currentLevel: 1,
+  puzzle: null,
+  answers: {} // "r-c" -> valor ingresado
+};
+
+function gradeProgress(grade){
+  if(!progress[grade]) progress[grade] = { completed: {} }; // completed: {levelNum: stars}
+  return progress[grade];
+}
+function highestUnlocked(grade){
+  const gp = gradeProgress(grade);
+  let lvl = 1;
+  while(gp.completed[lvl] !== undefined && lvl < TOTAL_LEVELS){ lvl++; }
+  return lvl;
+}
+
+/* =========================================================
+   4. NAVEGACIÓN ENTRE PANTALLAS
+   ========================================================= */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ---- HOME ---- */
+document.querySelectorAll('.choice-card').forEach(card=>{
+  card.addEventListener('click', ()=>{
+    document.querySelectorAll('.choice-card').forEach(c=>c.classList.remove('selected'));
+    card.classList.add('selected');
+    state.grade = card.dataset.grade;
+    const btn = document.getElementById('btn-start-map');
+    btn.disabled = false;
+    btn.textContent = 'Entrar al mapa ▶';
+  });
+});
+document.getElementById('btn-start-map').addEventListener('click', ()=>{
+  if(!state.grade) return;
+  renderMap();
+  showScreen('screen-map');
+});
+
+/* ---- MAP ---- */
+document.getElementById('btn-back-home').addEventListener('click', ()=> showScreen('screen-home'));
+document.getElementById('btn-reset-progress').addEventListener('click', ()=>{
+  if(confirm('¿Reiniciar todo tu progreso en este nivel escolar?')){
+    progress[state.grade] = { completed: {} };
+    saveProgress(progress);
+    renderMap();
+  }
+});
+
+function renderMap(){
+  const container = document.getElementById('worlds-container');
+  container.innerHTML = '';
+  const unlocked = highestUnlocked(state.grade);
+  const gp = gradeProgress(state.grade);
+
+  const totalDone = Object.keys(gp.completed).length;
+  document.getElementById('progress-bar').style.width = Math.round(totalDone/TOTAL_LEVELS*100) + '%';
+
+  for(let w=0; w<TOTAL_LEVELS/LEVELS_PER_WORLD; w++){
+    const band = document.createElement('div');
+    band.className = 'world-band ' + WORLD_CLASS[w];
+    const h3 = document.createElement('h3');
+    h3.className = 'pixel';
+    h3.textContent = WORLD_NAMES[w];
+    const sub = document.createElement('div');
+    sub.className = 'world-sub';
+    sub.textContent = WORLD_SUBS[w];
+    const gridEl = document.createElement('div');
+    gridEl.className = 'level-grid';
+
+    for(let i=1;i<=LEVELS_PER_WORLD;i++){
+      const levelNum = w*LEVELS_PER_WORLD + i;
+      const btn = document.createElement('button');
+      btn.className = 'level-node';
+      const stars = gp.completed[levelNum];
+      if(levelNum < unlocked || stars !== undefined){
+        btn.classList.add('done');
+        btn.innerHTML = levelNum + '<span class="stars">' + '★'.repeat(stars||1) + '</span>';
+      } else if(levelNum === unlocked){
+        btn.classList.add('unlocked');
+        btn.textContent = levelNum;
+      } else {
+        btn.classList.add('locked');
+        btn.innerHTML = '<span class="lock">🔒</span>';
+      }
+      if(levelNum <= unlocked){
+        btn.addEventListener('click', ()=> startLevel(levelNum));
+      }
+      gridEl.appendChild(btn);
+    }
+    band.appendChild(h3); band.appendChild(sub); band.appendChild(gridEl);
+    container.appendChild(band);
+  }
+}
+
+/* ---- PUZZLE ---- */
+document.getElementById('btn-back-map').addEventListener('click', ()=>{ renderMap(); showScreen('screen-map'); });
+
+function startLevel(levelNum){
+  state.currentLevel = levelNum;
+  const cfg = getLevelConfig(state.grade, levelNum);
+  state.puzzle = generatePuzzle(cfg);
+  state.answers = {};
+  renderPuzzle(cfg);
+  showScreen('screen-puzzle');
+}
+
+function renderPuzzle(cfg){
+  document.getElementById('lvl-title').textContent = 'Nivel ' + state.currentLevel;
+  document.getElementById('feedback-msg').textContent = '';
+  document.getElementById('feedback-msg').className = '';
+
+  const legend = document.getElementById('op-legend');
+  legend.innerHTML = '';
+  cfg.ops.forEach(op=>{
+    const s = document.createElement('span');
+    s.textContent = OP_SYMBOL_DISPLAY[op] + ' ' + OP_LABEL[op];
+    legend.appendChild(s);
+  });
+
+  const {n, grid, rowOps, rowResults, colOps, colResults, hidden} = state.puzzle;
+  const isHidden = (r,c)=> hidden.some(h=>h[0]===r && h[1]===c);
+
+  const wrap = document.getElementById('grid-wrap');
+  wrap.innerHTML = '';
+
+  // plantilla de columnas: [celda, op, celda, op, ..., celda] + [eq] + [resultado]
+  const colTemplate = [];
+  for(let c=0;c<n;c++){ colTemplate.push('44px'); if(c<n-1) colTemplate.push('22px'); }
+  colTemplate.push('22px'); colTemplate.push('44px');
+  const rowTemplate = [];
+  for(let r=0;r<n;r++){ rowTemplate.push('44px'); if(r<n-1) rowTemplate.push('22px'); }
+  rowTemplate.push('22px'); rowTemplate.push('44px');
+
+  wrap.style.gridTemplateColumns = colTemplate.join(' ');
+  wrap.style.gridTemplateRows = rowTemplate.join(' ');
+
+  function place(el, colLine, rowLine){
+    el.style.gridColumn = colLine;
+    el.style.gridRow = rowLine;
+    wrap.appendChild(el);
+  }
+
+  // filas de valores + operadores de fila + "=" + resultado de fila
+  for(let r=0;r<n;r++){
+    const rowLine = 2*r+1;
+    for(let c=0;c<n;c++){
+      place(makeOrb(r,c,grid[r][c], isHidden(r,c)), 2*c+1, rowLine);
+      if(c < n-1){
+        const opEl = document.createElement('div');
+        opEl.className = 'op-sym';
+        opEl.textContent = OP_SYMBOL_DISPLAY[rowOps[r][c]];
+        place(opEl, 2*c+2, rowLine);
+      }
+    }
+    const eqEl = document.createElement('div');
+    eqEl.className = 'eq-sym';
+    eqEl.textContent = '=';
+    place(eqEl, 2*n, rowLine);
+
+    const resEl = document.createElement('div');
+    resEl.className = 'orb result';
+    resEl.textContent = rowResults[r];
+    place(resEl, 2*n+1, rowLine);
+  }
+
+  // filas intermedias de operadores de columna (entre cada par de filas)
+  for(let r=0;r<n-1;r++){
+    const rowLine = 2*r+2;
+    for(let c=0;c<n;c++){
+      const opEl = document.createElement('div');
+      opEl.className = 'op-sym';
+      opEl.textContent = OP_SYMBOL_DISPLAY[colOps[c][r]];
+      place(opEl, 2*c+1, rowLine);
+    }
+  }
+
+  // fila de "=" para columnas
+  const eqRowLine = 2*n;
+  for(let c=0;c<n;c++){
+    const eqEl = document.createElement('div');
+    eqEl.className = 'eq-sym';
+    eqEl.textContent = '=';
+    place(eqEl, 2*c+1, eqRowLine);
+  }
+
+  // fila de resultados de columna
+  const resRowLine = 2*n+1;
+  for(let c=0;c<n;c++){
+    const resEl = document.createElement('div');
+    resEl.className = 'orb result';
+    resEl.textContent = colResults[c];
+    place(resEl, 2*c+1, resRowLine);
+  }
+}
+
+function makeOrb(r,c,value,hidden){
+  const el = document.createElement('div');
+  if(hidden){
+    el.className = 'orb blank';
+    el.id = 'orb-'+r+'-'+c;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.inputMode = 'numeric';
+    input.setAttribute('aria-label','Casilla desconocida fila '+(r+1)+' columna '+(c+1));
+    input.addEventListener('input', ()=>{ state.answers[r+'-'+c] = input.value; });
+    el.appendChild(input);
+  } else {
+    el.className = 'orb given';
+    el.textContent = value;
+  }
+  return el;
+}
+
+document.getElementById('btn-clear').addEventListener('click', ()=>{
+  document.querySelectorAll('.orb.blank input').forEach(inp=> inp.value='');
+  state.answers = {};
+  document.querySelectorAll('.orb').forEach(o=>o.classList.remove('correct','wrong'));
+  document.getElementById('feedback-msg').textContent = '';
+});
+
+document.getElementById('btn-hint').addEventListener('click', ()=>{
+  const {hidden, grid} = state.puzzle;
+  const unsolved = hidden.filter(([r,c])=>{
+    const el = document.getElementById('orb-'+r+'-'+c);
+    const inp = el ? el.querySelector('input') : null;
+    return !inp || inp.value === '' || Number(inp.value) !== grid[r][c];
+  });
+  if(unsolved.length === 0){
+    document.getElementById('feedback-msg').textContent = '¡Ya tienes todo listo! Presiona Comprobar.';
+    document.getElementById('feedback-msg').className = 'ok';
+    return;
+  }
+  const [r,c] = pick(unsolved);
+  const el = document.getElementById('orb-'+r+'-'+c);
+  const inp = el.querySelector('input');
+  inp.value = grid[r][c];
+  state.answers[r+'-'+c] = String(grid[r][c]);
+  el.style.boxShadow = '0 0 0 3px var(--diamond)';
+  setTimeout(()=>{ el.style.boxShadow=''; }, 900);
+});
+
+document.getElementById('btn-check').addEventListener('click', ()=>{
+  const {hidden, grid} = state.puzzle;
+  let allCorrect = true;
+  let allFilled = true;
+  hidden.forEach(([r,c])=>{
+    const el = document.getElementById('orb-'+r+'-'+c);
+    const inp = el.querySelector('input');
+    if(inp.value === ''){ allFilled = false; return; }
+    const val = Number(inp.value);
+    el.classList.remove('correct','wrong');
+    if(val === grid[r][c]){
+      el.classList.add('correct');
+    } else {
+      el.classList.add('wrong');
+      allCorrect = false;
+    }
+  });
+  const msg = document.getElementById('feedback-msg');
+  if(!allFilled){
+    msg.textContent = 'Completa todas las casillas antes de comprobar.';
+    msg.className = 'bad';
+    return;
+  }
+  if(allCorrect){
+    msg.textContent = '¡Correcto! Bloque minado con éxito.';
+    msg.className = 'ok';
+    completeLevel();
+  } else {
+    msg.textContent = 'Algunas casillas no son correctas. Revisa las rojas.';
+    msg.className = 'bad';
+  }
+});
+
+function completeLevel(){
+  const gp = gradeProgress(state.grade);
+  const wrongCount = document.querySelectorAll('.orb.wrong').length;
+  const stars = wrongCount === 0 ? 3 : (wrongCount <=1 ? 2 : 1);
+  const prevStars = gp.completed[state.currentLevel] || 0;
+  gp.completed[state.currentLevel] = Math.max(prevStars, stars);
+  saveProgress(progress);
+
+  document.getElementById('modal-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3-stars);
+  const isLast = state.currentLevel >= TOTAL_LEVELS;
+  document.getElementById('modal-text').textContent = isLast
+    ? '¡Completaste todos los mundos disponibles!'
+    : 'Desbloqueaste el siguiente bloque del mapa.';
+  document.getElementById('btn-next-level').style.display = isLast ? 'none' : 'block';
+  document.getElementById('win-modal').classList.add('active');
+}
+
+document.getElementById('btn-next-level').addEventListener('click', ()=>{
+  document.getElementById('win-modal').classList.remove('active');
+  const next = state.currentLevel + 1;
+  if(next <= TOTAL_LEVELS) startLevel(next);
+});
+document.getElementById('btn-to-map').addEventListener('click', ()=>{
+  document.getElementById('win-modal').classList.remove('active');
+  renderMap();
+  showScreen('screen-map');
+});
+
+})();
+</script>
+</body>
+</html>
